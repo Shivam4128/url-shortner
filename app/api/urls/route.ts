@@ -1,0 +1,19 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { redis } from "@/lib/redis";
+import { createShortCode } from "@/lib/short-code";
+
+export async function POST(request: Request) {
+  try {
+    const { url } = await request.json();
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only HTTP and HTTPS URLs are supported');
+    const code = createShortCode();
+    await db.query("INSERT INTO urls (code, original_url) VALUES ($1, $2)", [code, parsed.toString()]);
+    await redis.set(`url:${code}`, parsed.toString());
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    return NextResponse.json({ code, shortUrl: `${baseUrl}/${code}` }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid URL" }, { status: 400 });
+  }
+}

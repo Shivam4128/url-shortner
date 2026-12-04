@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS urls (
+  id BIGSERIAL PRIMARY KEY,
+  code VARCHAR(12) UNIQUE NOT NULL,
+  original_url TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS urls_code_idx ON urls (code);
