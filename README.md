@@ -31,3 +31,46 @@ docker compose down -v
 - `app`: Next.js production server on port 3000
 - `postgres`: PostgreSQL 16 with the URL schema initialized from `db/init.sql`
 - `redis`: Redis 7 used as a URL lookup cache
+
+## PostgreSQL access
+
+Import `getPostgres` from `@/lib/db` in server code. It reuses one lazily created
+pool per Node.js process. Use `execute` for standalone queries and the
+callback's `execute` for all statements in a transaction.
+
+```ts
+const postgres = getPostgres();
+const result = await postgres.execute<{ long_url: string }>(
+  "SELECT long_url FROM urls WHERE short_url = $1",
+  [code],
+);
+
+await postgres.transaction(async (client) => {
+  await client.execute("SELECT id FROM urls WHERE short_url = $1 FOR UPDATE", [code]);
+  await client.execute("UPDATE urls SET status = $1 WHERE short_url = $2", [false, code]);
+});
+```
+
+Await all transaction queries inside the callback. The manager commits on success,
+rolls back on error, and returns the client to the pool.
+
+The `urls` table stores the generated path segment in `short_url` and the full
+destination in `long_url`. Both columns use `TEXT`. The app supplies a UUID v4
+for each new row, and the boolean `status` defaults to true. Compose initializes new
+database volumes automatically. For an existing local volume, apply the schema
+before starting the updated app. Existing numeric IDs are replaced with UUIDs:
+
+```bash
+docker compose exec -T postgres psql -U urlshortener -d urlshortener \
+  -v ON_ERROR_STOP=1 --single-transaction -f - < db/init.sql
+```
+
+Set the following variables in the server environment or in Compose's local
+`.env` file. See `.env.example` for local development values.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `DATABASE_URL` | PostgreSQL connection URL, including credentials | Local PostgreSQL service in Compose |
+| `POSTGRES_QUERY_TIMEOUT_MS` | PostgreSQL statement timeout in milliseconds | 10000 |
+| `POSTGRES_WAIT_TIMEOUT_MS` | Time to wait for an available client or a new connection, in milliseconds | 5000 |
+| `POSTGRES_MAX_CLIENTS` | Maximum clients per process | 10 |
