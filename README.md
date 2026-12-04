@@ -74,3 +74,21 @@ Set the following variables in the server environment or in Compose's local
 | `POSTGRES_QUERY_TIMEOUT_MS` | PostgreSQL statement timeout in milliseconds | 10000 |
 | `POSTGRES_WAIT_TIMEOUT_MS` | Time to wait for an available client or a new connection, in milliseconds | 5000 |
 | `POSTGRES_MAX_CLIENTS` | Maximum clients per process | 10 |
+
+## Redis access
+
+Import `getRedis` from `@/lib/redis` in server code. It returns the shared
+ioredis client for the process. The client opens a connection on the first
+command and reuses it for subsequent commands.
+
+```ts
+const redis = getRedis();
+await redis.set(`url:${code}`, destination);
+const cachedDestination = await redis.get(`url:${code}`);
+```
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `REDIS_URL` | Redis connection URL, including credentials if required | `redis://redis:6379` |
+| `REDIS_CONNECT_TIMEOUT_MS` | Connection timeout in milliseconds | 5000 |
+| `REDIS_COMMAND_TIMEOUT_MS` | Command timeout in milliseconds | 2000 |

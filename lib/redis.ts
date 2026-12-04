@@ -1,8 +1,24 @@
 import Redis from "ioredis";
+import { positiveInteger } from "./env";
 
-const globalForRedis = globalThis as unknown as { redis?: Redis };
+const globalForRedis = globalThis as typeof globalThis & {
+  shortlyRedis?: Redis;
+};
 
-export const redis =
-  globalForRedis.redis ?? new Redis(process.env.REDIS_URL ?? "redis://redis:6379");
+function createRedis() {
+  const client = new Redis(process.env.REDIS_URL ?? "redis://redis:6379", {
+    lazyConnect: true,
+    connectTimeout: positiveInteger("REDIS_CONNECT_TIMEOUT_MS", 5_000),
+    commandTimeout: positiveInteger("REDIS_COMMAND_TIMEOUT_MS", 2_000),
+  });
 
-if (process.env.NODE_ENV !== "production") globalForRedis.redis = redis;
+  client.on("error", (error) => {
+    console.error("Redis connection error", error);
+  });
+
+  return client;
+}
+
+export function getRedis() {
+  return (globalForRedis.shortlyRedis ??= createRedis());
+}

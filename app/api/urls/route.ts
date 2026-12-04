@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getPostgres } from "@/lib/db";
-import { redis } from "@/lib/redis";
+import { getRedis } from "@/lib/redis";
 import { createShortCode } from "@/lib/short-code";
 
 export async function POST(request: Request) {
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       "INSERT INTO urls (id, short_url, long_url) VALUES ($1, $2, $3)",
       [randomUUID(), code, parsed.toString()],
     );
-    await redis.set(`url:${code}`, parsed.toString());
+    await getRedis().set(`url:${code}`, parsed.toString());
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     return NextResponse.json({ code, shortUrl: `${baseUrl}/${code}` }, { status: 201 });
   } catch (error) {

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getPostgres } from "@/lib/db";
-import { redis } from "@/lib/redis";
+import { getRedis } from "@/lib/redis";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
+  const redis = getRedis();
   let originalUrl = await redis.get(`url:${code}`);
   if (!originalUrl) {
     const result = await getPostgres().execute<{ long_url: string }>("SELECT long_url FROM urls WHERE short_url = $1", [code]);
