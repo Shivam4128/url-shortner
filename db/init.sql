@@ -2,7 +2,34 @@ CREATE TABLE IF NOT EXISTS urls (
   id BIGSERIAL PRIMARY KEY,
   code VARCHAR(12) UNIQUE NOT NULL,
   original_url TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE urls
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+
+UPDATE urls SET updated_at = created_at WHERE updated_at IS NULL;
+
+ALTER TABLE urls
+  ALTER COLUMN updated_at SET DEFAULT NOW(),
+  ALTER COLUMN updated_at SET NOT NULL;
+
+CREATE OR REPLACE FUNCTION set_urls_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := statement_timestamp();
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER urls_set_updated_at
+BEFORE UPDATE ON urls
+FOR EACH ROW
+EXECUTE FUNCTION set_urls_updated_at();
 
 CREATE INDEX IF NOT EXISTS urls_code_idx ON urls (code);
