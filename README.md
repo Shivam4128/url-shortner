@@ -75,6 +75,24 @@ Set the following variables in the server environment or in Compose's local
 | `POSTGRES_WAIT_TIMEOUT_MS` | Time to wait for an available client or a new connection, in milliseconds | 5000 |
 | `POSTGRES_MAX_CLIENTS` | Maximum clients per process | 10 |
 
+## Bloom filters
+
+Import `createBloomFilter` from `@/lib/bloom-filter` in server code. The returned
+filter uses a Redis bitmap and `check` atomically checks and records a value:
+
+```ts
+const filter = await createBloomFilter({ k: 7, m: 1_000_000, n: 100_000 });
+const wasPossiblyPresent = await filter.check("some value");
+```
+
+The same parameters without an `id` address the default shared filter. Supplying
+an `id` creates a separate persistent filter for that ID. Once a filter exists,
+its original `k`, `m`, and `n` metadata is reused. `check` returns `false` for a
+definitely new value and `true` when the Bloom filter says it may already exist.
+
+The bitmap size is limited by `BLOOM_FILTER_MAX_BYTES` (64 MiB by default); an
+oversized filter throws `BloomFilterStorageLimitError` before it is created.
+
 ## Redis access
 
 Import `getRedis` from `@/lib/redis` in server code. It returns the shared
