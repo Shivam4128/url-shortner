@@ -1,6 +1,8 @@
 import Redis from "ioredis";
 import { positiveInteger } from "./env";
 
+export const URL_CACHE_TTL_SECONDS = 60 * 60;
+
 const globalForRedis = globalThis as typeof globalThis & {
   shortlyRedis?: Redis;
 };
