@@ -3,9 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
     environment:
+      HOSTNAME: 0.0.0.0
       DATABASE_URL: ${DATABASE_URL:-postgres://urlshortener:urlshortener@postgres:5432/urlshortener}
       POSTGRES_QUERY_TIMEOUT_MS: ${POSTGRES_QUERY_TIMEOUT_MS:-10000}
       POSTGRES_WAIT_TIMEOUT_MS: ${POSTGRES_WAIT_TIMEOUT_MS:-5000}
@@ -19,6 +18,22 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "3000:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
         condition: service_healthy
     restart: unless-stopped
 

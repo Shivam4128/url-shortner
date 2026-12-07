@@ -98,7 +98,7 @@ export class BloomFilter {
   readonly n: number;
   readonly id?: string;
 
-  private constructor(
+  constructor(
     filter: StoredFilter,
     id: string | undefined,
     private readonly bitmapKey: string,

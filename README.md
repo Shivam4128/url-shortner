@@ -9,7 +9,7 @@ A Docker-only URL shortener built with Next.js, TypeScript, PostgreSQL, and Redi
 Requirements: Docker Desktop with Compose.
 
 ```bash
-docker compose up --build
+docker compose up --build --scale app=3
 ```
 
 Open [http://localhost:3000](http://localhost:3000). The app, PostgreSQL, and Redis all run as Compose services; no local Node.js installation is required.
@@ -28,9 +28,24 @@ docker compose down -v
 
 ## Services
 
-- `app`: Next.js production server on port 3000
+- `proxy`: Nginx reverse proxy exposed on port 3000
+- `app`: scalable Next.js production server instances (3 in the example)
 - `postgres`: PostgreSQL 16 with the URL schema initialized from `db/init.sql`
 - `redis`: Redis 7 used as a URL lookup cache
+
+The app instances all use the same PostgreSQL and Redis services. PostgreSQL is
+the source of truth for URLs, and Redis is the shared lookup cache, so requests
+can be load-balanced between instances without sticky sessions. Change the
+instance count with `--scale app=N`:
+
+```bash
+docker compose up --build --scale app=5 -d
+docker compose ps
+```
+
+Each instance has its own PostgreSQL pool. With `POSTGRES_MAX_CLIENTS=10`, five
+instances can open up to 50 PostgreSQL connections, so keep the total below the
+database server's connection limit (or lower `POSTGRES_MAX_CLIENTS`).
 
 ## PostgreSQL access
 
