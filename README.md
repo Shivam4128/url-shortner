@@ -108,6 +108,16 @@ definitely new value and `true` when the Bloom filter says it may already exist.
 The bitmap size is limited by `BLOOM_FILTER_MAX_BYTES` (64 MiB by default); an
 oversized filter throws `BloomFilterStorageLimitError` before it is created.
 
+On a redirect cache miss, a complete short-code Bloom filter can return a
+definite miss immediately. Possible matches and unavailable filters fall back
+to PostgreSQL. The first cache miss after the bitmap is missing rebuilds it from
+PostgreSQL while URL inserts wait. URL creation records the code in Redis before
+committing to PostgreSQL.
+
+If Redis is restored to an older snapshot or URLs are inserted directly into
+PostgreSQL, discard the short-code bitmap before serving redirects so it can
+rebuild from the database.
+
 ## Redis access
 
 Import `getRedis` from `@/lib/redis` in server code. It returns the shared

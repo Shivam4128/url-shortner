@@ -120,6 +120,30 @@ export class BloomFilter {
     );
     return Number(result) === 1;
   }
+
+  /** A missing readiness bit means the filter cannot rule out membership. */
+  async mightContain(value: string): Promise<boolean | null> {
+    const positions = [String(this.m), ...offsets(value, this)];
+    const [ready, ...bits] = await getRedis().call(
+      "BITFIELD_RO",
+      this.bitmapKey,
+      ...positions.flatMap((position) => ["GET", "u1", position]),
+    ) as number[];
+    return ready === 1 ? bits.every((bit) => bit === 1) : null;
+  }
+
+  /** Publish a complete snapshot. The caller must exclude concurrent writers. */
+  async replaceFrom(values: AsyncIterable<string>): Promise<void> {
+    const bitmap = Buffer.alloc(Math.ceil((this.m + 1) / 8));
+    const setBit = (position: number) => {
+      bitmap[Math.floor(position / 8)] |= 1 << (7 - position % 8);
+    };
+    for await (const value of values) {
+      for (const position of offsets(value, this)) setBit(Number(position));
+    }
+    setBit(this.m);
+    await getRedis().set(this.bitmapKey, bitmap);
+  }
 }
 
 /** Get or create a Redis-backed Bloom filter for the supplied namespace. */
