@@ -12,7 +12,7 @@ export default function UrlForm() {
     event.preventDefault();
     setLoading(true); setError(""); setShortUrl("");
     try {
-      const response = await fetch("/api/urls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const response = await fetch("/api/shorten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to shorten URL");
       setShortUrl(data.shortUrl); setUrl("");

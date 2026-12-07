@@ -1,5 +1,10 @@
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 
-export function createShortCode(): string {
-  return randomBytes(4).toString("base64url");
+const SHORT_CODE_LENGTH = 7;
+
+export function createShortCode(normalizedUrl: string, retryCounter: number): string {
+  return createHash("sha1")
+    .update(`${normalizedUrl}:${retryCounter}`)
+    .digest("hex")
+    .slice(0, SHORT_CODE_LENGTH);
 }

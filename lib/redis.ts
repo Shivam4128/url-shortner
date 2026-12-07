@@ -3,6 +3,10 @@ import { positiveInteger } from "./env";
 
 export const URL_CACHE_TTL_SECONDS = 60 * 60;
 
+export function urlCacheKey(code: string): string {
+  return `short:${code}`;
+}
+
 const globalForRedis = globalThis as typeof globalThis & {
   shortlyRedis?: Redis;
 };

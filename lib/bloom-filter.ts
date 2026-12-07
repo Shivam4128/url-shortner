@@ -5,6 +5,15 @@ const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
 const CONFIG_PREFIX = "bloom:config:";
 const BITS_PREFIX = "bloom:bits:";
 
+const CHECK_SCRIPT = `
+for i = 1, #ARGV do
+  if redis.call("GETBIT", KEYS[1], ARGV[i]) == 0 then
+    return 0
+  end
+end
+return 1
+`;
+
 const CHECK_AND_SET_SCRIPT = `
 local present = 1
 for i = 1, #ARGV do
@@ -121,28 +130,17 @@ export class BloomFilter {
     return Number(result) === 1;
   }
 
-  /** A missing readiness bit means the filter cannot rule out membership. */
-  async mightContain(value: string): Promise<boolean | null> {
-    const positions = [String(this.m), ...offsets(value, this)];
-    const [ready, ...bits] = await getRedis().call(
-      "BITFIELD_RO",
+  /** Read membership without recording the value. A miss is advisory for URL lookups. */
+  async mightContain(value: string): Promise<boolean> {
+    const result = await getRedis().eval(
+      CHECK_SCRIPT,
+      1,
       this.bitmapKey,
-      ...positions.flatMap((position) => ["GET", "u1", position]),
-    ) as number[];
-    return ready === 1 ? bits.every((bit) => bit === 1) : null;
-  }
-
-  /** Publish a complete snapshot. The caller must exclude concurrent writers. */
-  async replaceFrom(values: AsyncIterable<string>): Promise<void> {
-    const bitmap = Buffer.alloc(Math.ceil((this.m + 1) / 8));
-    const setBit = (position: number) => {
-      bitmap[Math.floor(position / 8)] |= 1 << (7 - position % 8);
-    };
-    for await (const value of values) {
-      for (const position of offsets(value, this)) setBit(Number(position));
-    }
-    setBit(this.m);
-    await getRedis().set(this.bitmapKey, bitmap);
+      ...offsets(value, this),
+    );
+    if (result === 1) return true;
+    if (result === 0) return false;
+    throw new Error("Unexpected Bloom filter membership result");
   }
 }
 

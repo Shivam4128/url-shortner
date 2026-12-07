@@ -108,15 +108,26 @@ definitely new value and `true` when the Bloom filter says it may already exist.
 The bitmap size is limited by `BLOOM_FILTER_MAX_BYTES` (64 MiB by default); an
 oversized filter throws `BloomFilterStorageLimitError` before it is created.
 
-On a redirect cache miss, a complete short-code Bloom filter can return a
-definite miss immediately. Possible matches and unavailable filters fall back
-to PostgreSQL. The first cache miss after the bitmap is missing rebuilds it from
-PostgreSQL while URL inserts wait. URL creation records the code in Redis before
-committing to PostgreSQL.
+`POST /api/shorten` accepts a JSON `url` and returns `shortCode`, `shortUrl`, and
+`originalUrl`. New codes use the first seven hexadecimal characters of the
+SHA-1 digest of the normalized URL and retry counter. Existing links continue to
+resolve at their original lengths. A read-only Lua check helps avoid unnecessary
+database lookups. The PostgreSQL unique constraint resolves collisions, with up
+to ten attempts.
+After committing the mapping, the API updates the shared bitmap using Lua and
+caches the mapping in Redis for one hour.
 
-If Redis is restored to an older snapshot or URLs are inserted directly into
-PostgreSQL, discard the short-code bitmap before serving redirects so it can
-rebuild from the database.
+Redirects query PostgreSQL on cache misses. The bitmap can temporarily omit
+committed codes after write failures, restart, or restoration from a snapshot.
+These misses cannot hide a committed URL, and requests do not rebuild the bitmap.
+
+## Tests
+
+Run `npm ci` and `npm test` for the local checks. Set `TEST_REDIS_URL` and
+`TEST_DATABASE_URL` to isolated test services and initialize the PostgreSQL test
+database with `db/init.sql` to also run the Redis and concurrency tests. These
+tests insert data into the test services. Set `TEST_APP_URL` to an app instance
+connected to the same test services to exercise the HTTP creation and redirect routes.
 
 ## Redis access
 
@@ -126,8 +137,8 @@ command and reuses it for subsequent commands.
 
 ```ts
 const redis = getRedis();
-await redis.set(`url:${code}`, destination);
-const cachedDestination = await redis.get(`url:${code}`);
+await redis.set(`short:${code}`, destination, "EX", 3600);
+const cachedDestination = await redis.get(`short:${code}`);
 ```
 
 | Variable | Purpose | Default |
