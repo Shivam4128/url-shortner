@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cod
     console.error("Could not read URL from Redis", error);
     return null;
   });
-  if (cachedUrl) return NextResponse.redirect(cachedUrl);
+  if (cachedUrl) return NextResponse.redirect(cachedUrl, 303);
 
   const result = await getPostgres().execute<{ long_url: string }>(
     "SELECT long_url FROM urls WHERE short_url = $1",
@@ -24,5 +24,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cod
   await redis.set(cacheKey, originalUrl, "EX", URL_CACHE_TTL_SECONDS).catch((error: unknown) => {
     console.error("Could not cache URL in Redis", error);
   });
-  return NextResponse.redirect(originalUrl);
+  return NextResponse.redirect(originalUrl, 303);
 }
